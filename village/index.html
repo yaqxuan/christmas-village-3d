@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>圣诞小镇 · Interactive 3D Christmas Village</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23090d1a'/%3E%3Cpath d='M32 8l6 15 16 2-12 10 4 16-14-9-14 9 4-16-12-10 16-2z' fill='%23e8c27a'/%3E%3C/svg%3E">
+<style>
+  :root { --gold: #e8c27a; --ivory: #f6ead2; --rose: #f1b6c8; --glass: rgba(10, 12, 22, 0.58); --panel: rgba(12, 14, 24, 0.88); }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: -apple-system, "PingFang SC", "Hiragino Sans GB", sans-serif; color: var(--ivory); user-select: none; }
+  canvas#c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  canvas#dust { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .ui { position: absolute; pointer-events: none; transition: opacity 0.45s ease; }
+  .ui * { pointer-events: auto; }
+
+  /* Top-left edition switcher back to dual-edition portal */
+  #versionSwitch { position: absolute; left: 18px; top: 18px; z-index: 4; height: 34px; padding: 0 12px; border-radius: 999px;
+    display: inline-flex; align-items: center; gap: 5px; text-decoration: none; font-size: 12px; letter-spacing: 0.04em;
+    background: var(--glass); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 220, 160, 0.18); color: rgba(246, 234, 210, 0.84); opacity: 0.74;
+    transition: opacity 0.25s, background 0.2s, border-color 0.2s, color 0.2s; }
+  #versionSwitch:hover { opacity: 1; background: rgba(255, 210, 140, 0.18); border-color: rgba(255, 224, 165, 0.44); color: #fff8eb; }
+  body.clean #versionSwitch, body.pure #versionSwitch { opacity: 0 !important; pointer-events: none !important; }
+
+  /* Top-right minimal cluster: Easter Egg Progress Badge + Clean View Toggle */
+  #topRight { position: absolute; right: 18px; top: 18px; display: flex; align-items: center; gap: 8px; z-index: 4; transition: opacity 0.4s; }
+  #guideBtn, #toggleUi { all: unset; cursor: pointer; height: 34px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    background: var(--glass); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(255, 220, 160, 0.18);
+    color: rgba(246, 234, 210, 0.82); opacity: 0.72; transition: opacity 0.25s, background 0.2s, transform 0.15s; }
+  #guideBtn { padding: 0 12px; font-size: 12px; letter-spacing: 0.04em; }
+  #guideBtn b { color: var(--gold); font-weight: 600; }
+  #toggleUi { width: 34px; font-size: 14px; }
+  #guideBtn:hover, #toggleUi:hover { opacity: 1; background: rgba(255, 210, 140, 0.18); }
+  body.clean #bar, body.clean #guideBtn, body.clean #toast { opacity: 0 !important; pointer-events: none !important; }
+  body.clean #toggleUi { opacity: 0.28; }
+  body.clean #toggleUi:hover { opacity: 0.95; }
+
+  /* Subtle top-center toast notification */
+  #toast { position: absolute; left: 50%; top: 20px; transform: translate(-50%, -12px); padding: 8px 16px; border-radius: 999px;
+    background: rgba(14, 16, 28, 0.78); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(232, 194, 122, 0.34); box-shadow: 0 8px 28px rgba(0,0,0,0.45);
+    font-size: 12.5px; color: #fff6e4; letter-spacing: 0.03em; opacity: 0; pointer-events: none; z-index: 5;
+    transition: opacity 0.3s ease, transform 0.3s ease; max-width: calc(100vw - 40px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* Responsive glass dock */
+  #bar { left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; gap: 3px; padding: 6px 8px; border-radius: 22px;
+    max-width: calc(100vw - 24px); overflow-x: auto; scrollbar-width: none;
+    background: var(--glass); backdrop-filter: blur(16px) saturate(1.3); -webkit-backdrop-filter: blur(16px) saturate(1.3);
+    box-shadow: 0 12px 44px rgba(0,0,0,0.48), inset 0 0 0 1px rgba(255, 220, 160, 0.14); transition: opacity 0.55s, transform 0.55s; }
+  #bar::-webkit-scrollbar { display: none; }
+  #bar button { all: unset; cursor: pointer; position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 50px; padding: 7px 7px; border-radius: 14px;
+    font-size: 10px; letter-spacing: 0.05em; color: rgba(246, 234, 210, 0.82); transition: background 0.2s, color 0.2s, transform 0.15s; white-space: nowrap; flex-shrink: 0; }
+  #bar button i { font-style: normal; font-size: 17px; line-height: 1; filter: drop-shadow(0 0 6px rgba(255, 200, 120, 0.35)); }
+  #bar button:hover { background: rgba(255, 210, 140, 0.15); color: #fff; }
+  #bar button:active { transform: scale(0.94); }
+  #bar button.on { background: rgba(232, 194, 122, 0.24); color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 220, 160, 0.3); }
+  #bar button .badge { position: absolute; top: 3px; right: 6px; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 999px;
+    background: linear-gradient(135deg, #e78fa8, #e8c27a); color: #190910; font-size: 9px; font-weight: 700; display: none; align-items: center; justify-content: center; }
+  #bar button .badge.has { display: inline-flex; }
+  #bar .sep { width: 1px; margin: 7px 2px; background: rgba(255, 220, 160, 0.16); flex-shrink: 0; }
+  body.pre #bar, body.pre #topRight { opacity: 0; pointer-events: none; }
+
+  #intro { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 15vh; transition: opacity 0.45s; }
+  #intro button { all: unset; cursor: pointer; width: 62px; height: 62px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-size: 24px; color: #fff8e8; background: radial-gradient(ellipse at 50% 30%, rgba(255, 210, 130, 0.34), rgba(110, 52, 16, 0.28));
+    box-shadow: 0 0 42px rgba(255, 185, 95, 0.45), inset 0 0 0 1px rgba(255, 224, 165, 0.55);
+    backdrop-filter: blur(8px); animation: breathe 2.6s ease-in-out infinite; }
+  @keyframes breathe { 50% { box-shadow: 0 0 72px rgba(255, 190, 100, 0.72), inset 0 0 0 1px rgba(255, 228, 175, 0.85); } }
+  body:not(.pre) #intro { opacity: 0; pointer-events: none; }
+
+  #focusBar { left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 7px 14px; border-radius: 20px;
+    background: var(--glass); backdrop-filter: blur(12px); border: 1px solid rgba(255, 220, 160, 0.16); opacity: 0; pointer-events: none; }
+  #focusBar button { all: unset; cursor: pointer; padding: 5px 12px; border-radius: 12px; background: rgba(232, 194, 122, 0.22); color: #fff6e0; font-size: 12px; }
+  #focusBar button:hover { background: rgba(232, 194, 122, 0.38); }
+  body.focus #bar { opacity: 0; transform: translateX(-50%) translateY(20px); pointer-events: none; }
+  body.focus #focusBar { opacity: 1; pointer-events: auto; }
+  body.hover-pick canvas#c { cursor: pointer; }
+
+  #dropzone { position: absolute; inset: 20px; border: 2px dashed rgba(232, 194, 122, 0.8); border-radius: 24px;
+    background: rgba(12, 14, 24, 0.56); backdrop-filter: blur(6px); opacity: 0; pointer-events: none; transition: opacity 0.22s;
+    display: flex; align-items: center; justify-content: center; text-align: center; font-size: 15px; color: #fff2d6; letter-spacing: 0.04em; z-index: 6; }
+  body.dragging #dropzone { opacity: 1; }
+  #fade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; }
+  body.pure #intro, body.pure #bar, body.pure #topRight, body.pure #focusBar, body.pure #dropzone, body.pure #dust, body.pure #toast { display: none !important; }
+  input[type=file] { display: none; }
+
+  /* Native Accessible Modal Dialogs (Modern Web Guidance compliant) */
+  dialog.sheet { padding: 0; border: 1px solid rgba(232, 194, 122, 0.26); border-radius: 20px;
+    background: var(--panel); color: var(--ivory); width: min(560px, calc(100vw - 28px)); max-height: min(82vh, 720px);
+    box-shadow: 0 24px 72px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 232, 190, 0.14);
+    backdrop-filter: blur(22px) saturate(1.25); -webkit-backdrop-filter: blur(22px) saturate(1.25); overflow: hidden; }
+  dialog.sheet[open] { display: flex; flex-direction: column; }
+  dialog.sheet:modal { overscroll-behavior: contain; }
+  dialog.sheet::backdrop { background: rgba(4, 6, 14, 0.62); backdrop-filter: blur(4px); overflow: hidden; overscroll-behavior: contain; }
+  .dlg-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px 12px; border-bottom: 1px solid rgba(255, 220, 160, 0.12); }
+  .dlg-head h1 { margin: 0; font-size: 16px; font-weight: 600; color: #fff4df; letter-spacing: 0.03em; }
+  .dlg-close { all: unset; cursor: pointer; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    color: rgba(246, 234, 210, 0.75); background: rgba(255, 255, 255, 0.06); font-size: 16px; }
+  .dlg-close:hover { background: rgba(255, 210, 140, 0.2); color: #fff; }
+  .dlg-body { padding: 16px 20px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; font-size: 13px; line-height: 1.55; user-select: text; }
+  .upload-box { border: 1.5px dashed rgba(232, 194, 122, 0.48); border-radius: 14px; padding: 16px; text-align: center; background: rgba(232, 194, 122, 0.06); cursor: pointer; transition: background 0.2s, border-color 0.2s; }
+  .upload-box:hover { background: rgba(232, 194, 122, 0.12); border-color: rgba(232, 194, 122, 0.85); }
+  .upload-box strong { display: block; color: #fff2d6; font-size: 13.5px; margin-bottom: 4px; }
+  .upload-box span { font-size: 11.5px; color: rgba(246, 234, 210, 0.68); }
+  .row-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+  .btn-pill { all: unset; cursor: pointer; padding: 6px 12px; border-radius: 10px; font-size: 12px; background: rgba(232, 194, 122, 0.18);
+    border: 1px solid rgba(232, 194, 122, 0.28); color: #fff3da; transition: background 0.18s; display: inline-flex; align-items: center; gap: 5px; }
+  .btn-pill:hover { background: rgba(232, 194, 122, 0.34); }
+  .btn-pill.accent { background: linear-gradient(135deg, rgba(185, 42, 74, 0.82), rgba(212, 152, 76, 0.82)); border-color: rgba(255, 224, 172, 0.45); font-weight: 500; }
+  .btn-pill.ghost { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.12); color: rgba(246,234,210,0.8); }
+  .check-line { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: rgba(246,234,210,0.82); cursor: pointer; }
+  .queue-list { display: flex; flex-direction: column; gap: 8px; }
+  .q-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px; border-radius: 12px;
+    background: rgba(255, 255, 255, 0.045); border: 1px solid rgba(255, 220, 160, 0.12); }
+  .q-meta { min-width: 0; flex: 1; }
+  .q-name { font-size: 12.5px; color: #fff3dd; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .q-sub { font-size: 11px; color: rgba(246, 234, 210, 0.6); }
+  .q-btns { display: flex; gap: 6px; flex-shrink: 0; }
+  .tag { display: inline-block; padding: 1px 6px; border-radius: 6px; font-size: 10px; background: rgba(232, 194, 122, 0.2); color: var(--gold); margin-right: 6px; }
+
+  details.ai-guide { border: 1px solid rgba(255, 220, 160, 0.16); border-radius: 14px; background: rgba(255, 255, 255, 0.03); padding: 10px 14px; }
+  details.ai-guide summary { cursor: pointer; font-weight: 600; color: var(--gold); font-size: 12.5px; list-style: none; display: flex; align-items: center; justify-content: space-between; }
+  details.ai-guide summary::-webkit-details-marker { display: none; }
+  .prompt-card { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: rgba(0, 0, 0, 0.34); border: 1px solid rgba(255, 220, 160, 0.12); }
+  .prompt-card head, .prompt-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; font-size: 12px; color: var(--rose); font-weight: 600; }
+  .prompt-card pre { margin: 0; white-space: pre-wrap; word-break: break-word; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: rgba(246, 234, 210, 0.86); line-height: 1.5; }
+
+  .egg-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  @media (max-width: 520px) { .egg-grid { grid-template-columns: 1fr; } }
+  .egg-card { padding: 9px 11px; border-radius: 12px; background: rgba(255,255,255,0.035); border: 1px solid rgba(255,255,255,0.09); transition: border-color 0.2s, background 0.2s; }
+  .egg-card.found { background: rgba(232, 194, 122, 0.12); border-color: rgba(232, 194, 122, 0.42); }
+  .egg-title { font-size: 12.5px; font-weight: 600; color: #fff4df; display: flex; align-items: center; gap: 5px; }
+  .egg-hint { font-size: 11px; color: rgba(246, 234, 210, 0.68); margin-top: 2px; }
+  .kbd-row { display: flex; flex-wrap: wrap; gap: 6px; font-size: 11px; color: rgba(246, 234, 210, 0.72); border-top: 1px solid rgba(255,220,160,0.12); padding-top: 10px; }
+  .kbd-row kbd { background: rgba(255,255,255,0.09); border: 1px solid rgba(255,220,160,0.2); border-radius: 5px; padding: 1px 5px; font-family: ui-monospace, monospace; color: var(--gold); }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-size: 12px; color: var(--gold); font-weight: 600; }
+  .field textarea, .field input[type=text] { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(255, 220, 160, 0.24);
+    background: rgba(0, 0, 0, 0.34); color: #fff6e6; font-family: inherit; font-size: 13.5px; line-height: 1.55; outline: none; resize: vertical; }
+  .field textarea:focus, .field input[type=text]:focus { border-color: rgba(232, 194, 122, 0.78); box-shadow: 0 0 0 2px rgba(232, 194, 122, 0.16); }
+</style>
+</head>
+<body class="pre">
+<canvas id="c"></canvas>
+<canvas id="dust"></canvas>
+<div id="intro"><button id="go" type="button" title="点亮圣诞树">✦</button></div>
+<a id="versionSwitch" href="../index.html" title="返回双版本选择页 · 切换皇家冬宫版">⇄ 切换版本</a>
+<div id="topRight">
+  <button id="guideBtn" type="button" title="彩蛋图鉴与快捷键 (?)">✦ <b id="eggCount">0/10</b></button>
+  <button id="toggleUi" type="button" title="纯净景象 (V)">👁</button>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<div class="ui" id="bar">
+  <button type="button" data-act="galaxy" title="空格"><i>✨</i>星海</button>
+  <button type="button" data-act="heart" title="H"><i>♥</i>照片墙</button>
+  <button type="button" data-act="firework" title="F"><i>🎆</i>烟花</button>
+  <button type="button" data-act="lanterns" title="L"><i>🏮</i>许愿灯</button>
+  <button type="button" data-act="santa" title="S"><i>🛷</i>圣诞老人</button>
+  <button type="button" data-act="gift" title="定制空投 3D 礼物 (G)"><i>🎁</i>定制礼物<span class="badge" id="giftBadge"></span></button>
+  <button type="button" data-act="snow" title="B"><i>❄</i>大雪</button>
+  <button type="button" data-act="theme" title="T"><i>🎨</i><span id="themeName">暖金冬夜</span></button>
+  <div class="sep"></div>
+  <button type="button" data-act="music" title="播放/暂停音乐 (M)" class="on"><i>🎵</i>音乐</button>
+  <button type="button" data-act="sfx" title="音效开关 (N)" class="on"><i>🔊</i>音效</button>
+  <div class="sep"></div>
+  <button type="button" data-act="upload" title="上传照片到照片墙 (U)"><i>📷</i>照片</button>
+  <button type="button" data-act="snap" title="保存高清截图 (P)"><i>📸</i>留念</button>
+  <button type="button" data-act="replay" title="重新点亮 (R)"><i>↻</i>重播</button>
+</div>
+<div class="ui" id="focusBar">
+  <button type="button" id="prevCardBtn" title="上一张 (←)">◀</button>
+  <button type="button" id="flipBtn">↻ 翻面</button>
+  <button type="button" id="editBless">✎ 编辑照片与祝福</button>
+  <button type="button" id="nextCardBtn" title="下一张 (→)">▶</button>
+  <button type="button" id="closeFocusBtn" title="收起 (Esc)">✕</button>
+</div>
+<div id="dropzone"><div>拖入 <b>.glb / .gltf</b> 3D 模型 → 加入圣诞老人空投礼物<br>拖入 <b>照片</b> → 挂上照片墙 · 拖入 <b>.mp3 / .m4a</b> → 切换配乐</div></div>
+<div id="fade"></div>
+
+<!-- Custom Santa 3D Gift Studio Dialog -->
+<dialog id="giftDialog" class="sheet" closedby="any" aria-labelledby="giftTitle">
+  <div class="dlg-head">
+    <h1 id="giftTitle">🎁 定制圣诞老人空投礼物</h1>
+    <form method="dialog"><button type="submit" class="dlg-close" aria-label="关闭">✕</button></form>
+  </div>
+  <div class="dlg-body">
+    <div id="giftUploadZone" class="upload-box" tabindex="0">
+      <strong>点击上传或拖入自定义 3D 模型（.glb / .gltf）或图片</strong>
+      <span>每次点击空中圣诞老人都会按顺序空投下一件礼物；模型会自动居中缩放进丝绒礼盒并支持骨骼/自带动画</span>
+    </div>
+    <div class="row-actions">
+      <label class="check-line"><input type="checkbox" id="includeRoseToggle"> 轮播队列中也包含默认香槟水晶玫瑰</label>
+      <div style="display:flex;gap:6px;">
+        <button type="button" class="btn-pill ghost" id="pickMusicBtn">🎵 换本地配乐</button>
+        <button type="button" class="btn-pill accent" id="testDropBtn">🪂 立刻空投预览</button>
+      </div>
+    </div>
+    <div id="giftQueueList" class="queue-list"></div>
+
+    <details class="ai-guide">
+      <summary><span>✨ 没有 3D 模型？AI 一键生成 .glb 建模提示词指南</span><span>展开 ▾</span></summary>
+      <div style="margin-top:8px;font-size:12px;color:rgba(246,234,210,0.78);">
+        推荐免费工具：<b>Tripo3D</b>（tripo3d.ai）、<b>Meshy</b>（meshy.ai）、<b>腾讯混元 3D</b> 或 <b>Hyper3D Rodin</b>。<br>
+        把下面任意一条提示词粘贴进去生成 3D 模型，然后点击导出 <b>GLB 格式</b>（建议 &lt;15MB），直接拖回本页即可！
+      </div>
+      <div class="prompt-card">
+        <div class="prompt-top"><span>模板 1 · 高定珠宝 / 钻切香水瓶（最显贵）</span><button type="button" class="btn-pill ghost copy-prompt">复制</button></div>
+        <pre>Luxury haute-joaillerie faceted crystal perfume bottle, champagne-pink translucent glass with sharp diamond-cut facets, slim brushed 18K rose-gold ribbon collar and crystal crown cap, clean single centered object, studio PBR metallic-roughness materials, no pedestal, no background, high detail</pre>
+      </div>
+      <div class="prompt-card">
+        <div class="prompt-top"><span>模板 2 · 冰雪公主钻石迷你皇冠（Tiara）</span><button type="button" class="btn-pill ghost copy-prompt">复制</button></div>
+        <pre>Delicate Chaumet-style miniature platinum diamond tiara crown, ultra-slender silver filigree arches set with pear-cut ice diamonds and tiny pearls, high-jewelry luxury finish, clean standalone 3D asset centered at origin, no stand, no background</pre>
+      </div>
+      <div class="prompt-card">
+        <div class="prompt-top"><span>模板 3 · 治愈萌宠 / 专属盲盒手办（送人百搭）</span><button type="button" class="btn-pill ghost copy-prompt">复制</button></div>
+        <pre>Adorable porcelain & crystal miniature winter cat wearing a burgundy velvet scarf and tiny gold bell, glossy ceramic glaze with rose-gold accents, Pixar stylized collectible figurine, clean closed mesh centered at origin, no base, no background</pre>
+      </div>
+    </details>
+  </div>
+</dialog>
+
+<!-- Easter Egg Discovery Guide Dialog -->
+<dialog id="guideDialog" class="sheet" closedby="any" aria-labelledby="guideTitle">
+  <div class="dlg-head">
+    <h1 id="guideTitle">✦ 圣诞小镇彩蛋图鉴（<span id="guideProgress">0/10</span>）</h1>
+    <form method="dialog"><button type="submit" class="dlg-close" aria-label="关闭">✕</button></form>
+  </div>
+  <div class="dlg-body">
+    <div id="eggGrid" class="egg-grid"></div>
+    <div class="kbd-row">
+      <span><kbd>Space</kbd> 星海</span>
+      <span><kbd>H</kbd> 照片墙</span>
+      <span><kbd>F</kbd> 烟花</span>
+      <span><kbd>L</kbd> 许愿灯</span>
+      <span><kbd>S</kbd> 圣诞老人</span>
+      <span><kbd>G</kbd> 定制礼物</span>
+      <span><kbd>T</kbd> 换主题</span>
+      <span><kbd>B</kbd> 大雪</span>
+      <span><kbd>M</kbd>/<kbd>N</kbd> 音乐/音效</span>
+      <span><kbd>P</kbd> 截图</span>
+      <span><kbd>0</kbd> 复位视角</span>
+      <span><kbd>V</kbd> 纯净模式</span>
+    </div>
+  </div>
+</dialog>
+
+<!-- Card Photo & Blessing Editor Dialog -->
+<dialog id="cardDialog" class="sheet" closedby="any" aria-labelledby="cardDlgTitle">
+  <div class="dlg-head">
+    <h1 id="cardDlgTitle">💌 编辑第 1 张卡片</h1>
+    <form method="dialog"><button type="submit" class="dlg-close" aria-label="关闭">✕</button></form>
+  </div>
+  <div class="dlg-body">
+    <div class="row-actions">
+      <button type="button" class="btn-pill" id="replaceCardPhotoBtn">📷 替换这张卡片的正面照片</button>
+      <button type="button" class="btn-pill ghost" id="resetCardBtn">↺ 恢复这张默认</button>
+    </div>
+    <div class="field">
+      <label for="cardPhotoCaption">拍立得正面下方小字（可选，换照片后生效）</label>
+      <input type="text" id="cardPhotoCaption" placeholder="例如：2026.12.25 · 平安夜">
+    </div>
+    <div class="field">
+      <label for="cardBlessInput">卡片背面祝福语（直接按回车换行，楷体排版）</label>
+      <textarea id="cardBlessInput" rows="4" autofocus placeholder="写下想对 Ta 说的话…"></textarea>
+    </div>
+    <div class="field">
+      <label for="cardSigInput">背面底部落款（留空则隐藏）</label>
+      <input type="text" id="cardSigInput" placeholder="例如：— 给你 · 2026">
+    </div>
+    <div class="row-actions">
+      <label class="check-line"><input type="checkbox" id="applyAllSig"> 同步此落款到全部卡片</label>
+      <button type="button" class="btn-pill accent" id="saveCardBtn">✦ 保存并翻面查看</button>
+    </div>
+    <div style="font-size:11.5px;color:rgba(246,234,210,0.6);">修改会自动保存在当前浏览器本地，刷新网页也不会丢失。</div>
+  </div>
+</dialog>
+
+<input type="file" id="file" accept="image/*" multiple>
+<input type="file" id="singleCardFile" accept="image/*">
+<input type="file" id="giftFile" accept=".glb,.gltf,image/*" multiple>
+<input type="file" id="musicFile" accept="audio/*,.mp3,.m4a,.wav,.ogg">
+<script>if (new URLSearchParams(location.search).has('pure')) document.body.classList.add('pure');</script>
+<script src="dist/app.js"></script>
+</body>
+</html>

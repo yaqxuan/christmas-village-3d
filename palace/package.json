@@ -1,0 +1,21 @@
+{
+  "name": "winter-palace-3d",
+  "version": "2.1.0",
+  "description": "Imperial Winter Palace 3D — 7 enterable royal interiors, Minecraft-style little character exploration, offline MediaPipe 7 hand gestures, 26 easter eggs & adaptive 60fps engine.",
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --minify --format=iife --loader:.jpg=dataurl --loader:.jpeg=dataurl --loader:.png=dataurl --loader:.webp=dataurl --loader:.mp3=dataurl --loader:.wav=dataurl --loader:.m4a=dataurl --loader:.ogg=dataurl --loader:.glb=dataurl --outfile=dist/app.js",
+    "dev": "esbuild src/main.js --bundle --format=iife --loader:.jpg=dataurl --loader:.jpeg=dataurl --loader:.png=dataurl --loader:.webp=dataurl --loader:.mp3=dataurl --loader:.wav=dataurl --loader:.m4a=dataurl --loader:.ogg=dataurl --loader:.glb=dataurl --outfile=dist/app.js --watch"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "1.4.0",
+    "camera-controls": "3.1.2",
+    "n8ao": "2.1.1",
+    "postprocessing": "6.39.6",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  },
+  "license": "MIT"
+}

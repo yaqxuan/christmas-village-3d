@@ -1,0 +1,629 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>皇家冬宫圣诞庄园 · Imperial Winter Palace Estate</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d1321'/%3E%3Cpath d='M16 4l2.9 8.1L27 15l-8.1 2.9L16 26l-2.9-8.1L5 15l8.1-2.9Z' fill='%23e3c78e'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --panel: rgba(13, 19, 33, 0.72);
+    --panel-solid: rgba(13, 19, 33, 0.90);
+    --gold: #e3c78e;
+    --text: #f6ead4;
+    --muted: #b7b8c1;
+    --stroke: rgba(228, 199, 142, 0.22);
+    --ivory: #f6ead4;
+    --rose: #f1b6c8;
+    --glass: rgba(13, 19, 33, 0.72);
+  }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: -apple-system, "PingFang SC", "Hiragino Sans GB", sans-serif; color: var(--text); user-select: none; }
+  canvas#c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  canvas#dust { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .ui { position: absolute; pointer-events: none; transition: opacity 0.45s ease; }
+  .ui * { pointer-events: auto; }
+
+  /* Top-right minimal cluster: Studio Trigger + Easter Egg Progress Badge + Clean View Toggle */
+  #topRight { position: absolute; right: 18px; top: 18px; display: flex; align-items: center; gap: 8px; z-index: 4; transition: opacity 0.4s; }
+  #guideBtn, #toggleUi { all: unset; cursor: pointer; height: 34px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    background: var(--panel); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid var(--stroke);
+    color: rgba(246, 234, 212, 0.86); opacity: 0.78; transition: opacity 0.25s, background 0.2s, border-color 0.2s, color 0.2s, transform 0.15s; }
+  #guideBtn { padding: 0 12px; font-size: 12px; letter-spacing: 0.04em; }
+  #guideBtn b { color: var(--gold); font-weight: 600; }
+  #toggleUi { width: 34px; font-size: 14px; }
+  #toggleUi svg { width: 16px; height: 16px; display: block; }
+  #guideBtn:hover, #toggleUi:hover { opacity: 1; background: rgba(227, 199, 142, 0.16); border-color: rgba(227, 199, 142, 0.44); color: #fff8ea; }
+  body.clean #bar, body.clean #moreDock, body.clean #guideBtn, body.clean #toast, body.clean #roomBar { opacity: 0 !important; pointer-events: none !important; }
+  body.clean #toggleUi { opacity: 0.28; }
+  body.clean #toggleUi:hover { opacity: 0.95; }
+
+  /* Subtle top-center toast notification */
+  #toast { position: absolute; left: 50%; top: 20px; transform: translate(-50%, -12px); padding: 8px 16px; border-radius: 999px;
+    background: rgba(13, 19, 33, 0.80); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(228, 199, 142, 0.34); box-shadow: 0 8px 28px rgba(0,0,0,0.45);
+    font-size: 12.5px; color: var(--text); letter-spacing: 0.03em; opacity: 0; pointer-events: none; z-index: 5;
+    transition: opacity 0.3s ease, transform 0.3s ease; max-width: calc(100vw - 40px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  body.in-room #toast { top: 72px; }
+
+  /* Sleek top-center Palace Interior Navigation Bar */
+  #roomBar { left: 50%; top: 18px; width: max-content; transform: translate(-50%, -14px); display: flex; align-items: center; gap: 6px; padding: 6px 10px 6px 13px; border-radius: 999px;
+    background: rgba(13, 19, 33, 0.78); backdrop-filter: blur(14px) saturate(1.25); -webkit-backdrop-filter: blur(14px) saturate(1.25);
+    border: 1px solid var(--stroke); box-shadow: 0 12px 36px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(246, 234, 212, 0.12);
+    opacity: 0; pointer-events: none; z-index: 5; transition: opacity 0.35s ease, transform 0.35s ease; white-space: nowrap; max-width: calc(100vw - 260px); }
+  body.in-room #roomBar { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
+  body.focus #roomBar { opacity: 0; pointer-events: none; }
+  #roomBar .room-badge { font-size: 12.5px; font-weight: 600; color: var(--text); letter-spacing: 0.03em; display: inline-flex; align-items: center; gap: 5px; }
+  #roomBar .r-sep { width: 1px; height: 16px; background: var(--stroke); margin: 0 2px; flex-shrink: 0; }
+  #roomBar .room-pills { display: inline-flex; align-items: center; gap: 4px; }
+  #roomBar button { all: unset; cursor: pointer; padding: 4px 8px; border-radius: 999px; font-size: 11.5px; letter-spacing: 0.02em;
+    color: rgba(246, 234, 212, 0.84); background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(228, 199, 142, 0.14);
+    transition: background 0.18s, color 0.18s, border-color 0.18s, transform 0.14s; }
+  #roomBar button:hover { background: rgba(227, 199, 142, 0.20); color: #fff; border-color: rgba(227, 199, 142, 0.44); }
+  #roomBar button:active { transform: scale(0.95); }
+  #roomBar button.active { background: rgba(227, 199, 142, 0.28); color: #fff7e6; border-color: rgba(227, 199, 142, 0.68); font-weight: 600; }
+  #roomBar .room-hint { font-size: 11px; color: var(--muted); padding: 0 4px; letter-spacing: 0.02em; }
+  #roomBar button.room-exit { background: linear-gradient(135deg, rgba(180, 44, 72, 0.84), rgba(210, 148, 72, 0.84));
+    border-color: rgba(255, 224, 172, 0.52); color: #fff8eb; font-weight: 600; padding: 4px 12px; }
+  #roomBar button.room-exit:hover { filter: brightness(1.12); }
+  @media (max-width: 1020px) { #roomBar .room-hint { display: none; } }
+
+  /* Minimalist 7-key Frosted Obsidian & Champagne-Gold Dock (clean single row across desktop & mobile) */
+  #bar {
+    left: 50%; bottom: 18px; transform: translate(-50%, 0);
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    padding: 6px 10px; border-radius: 22px; width: max-content; max-width: min(568px, calc(100vw - 24px));
+    background: var(--panel); backdrop-filter: blur(14px) saturate(1.22); -webkit-backdrop-filter: blur(14px) saturate(1.22);
+    border: 1px solid var(--stroke);
+    box-shadow: 0 14px 44px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(246, 234, 212, 0.14);
+    z-index: 5; transition: opacity 0.45s ease, transform 0.45s ease;
+  }
+  #bar.dock-idle { opacity: 0.24; transform: translate(-50%, 10px); }
+  #bar.dock-idle:hover, #bar.dock-idle:focus-within { opacity: 1; transform: translate(-50%, 0); }
+  #bar.dock-cinema-hidden,
+  #bar.dock-idle.dock-cinema-hidden { opacity: 0; transform: translate(-50%, 28px); pointer-events: none; }
+  #bar button {
+    all: unset; cursor: pointer; position: relative; box-sizing: border-box;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    min-width: 62px; min-height: 50px; padding: 7px 9px; border-radius: 15px;
+    font-size: 12px; line-height: 1.2; letter-spacing: 0.03em; color: rgba(246, 234, 212, 0.88);
+    transition: background 0.2s, color 0.2s, box-shadow 0.2s, transform 0.15s; white-space: nowrap; flex-shrink: 0;
+  }
+  #bar button svg {
+    width: 19px; height: 19px; flex-shrink: 0; stroke: currentColor; fill: none;
+    stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round;
+    transition: transform 0.2s ease, filter 0.2s ease;
+  }
+  #bar button:hover { background: rgba(227, 199, 142, 0.14); color: var(--gold); }
+  #bar button:hover svg { transform: translateY(-1px); filter: drop-shadow(0 0 6px rgba(227, 199, 142, 0.45)); }
+  #bar button:active { transform: scale(0.95); }
+  #bar button.on, #bar button[aria-expanded="true"] {
+    background: rgba(227, 199, 142, 0.20); color: var(--gold);
+    box-shadow: inset 0 0 0 1px rgba(227, 199, 142, 0.42);
+  }
+  #bar button.dock-walk { color: #f6e4bc; }
+  #bar button.dock-walk svg { stroke: var(--gold); }
+  #bar button.dock-walk:hover {
+    background: linear-gradient(135deg, rgba(227, 199, 142, 0.24), rgba(190, 142, 68, 0.16));
+    color: #fff8e8; box-shadow: inset 0 0 0 1px rgba(235, 206, 146, 0.44);
+  }
+  #bar button.dock-walk.on {
+    background: linear-gradient(135deg, rgba(227, 199, 142, 0.30), rgba(196, 142, 66, 0.22));
+    color: #fff9ec; box-shadow: inset 0 0 0 1px rgba(244, 214, 152, 0.66), 0 0 14px rgba(227, 199, 142, 0.22);
+  }
+  #bar button.dock-confess { color: #f9ddd6; }
+  #bar button.dock-confess svg { stroke: #f2b4b0; }
+  #bar button.dock-confess:hover {
+    background: linear-gradient(135deg, rgba(196, 62, 98, 0.30), rgba(227, 176, 134, 0.22));
+    color: #fff3ef; box-shadow: inset 0 0 0 1px rgba(244, 184, 176, 0.44);
+  }
+  #bar button.dock-confess:hover svg { stroke: #ffcdc5; filter: drop-shadow(0 0 8px rgba(244, 146, 156, 0.55)); }
+  /* Free-roam walker mode: suppress legacy #roomBar ghosting & soften bottom dock to yield to walker HUD */
+  body.walker-mode #roomBar { opacity: 0 !important; pointer-events: none !important; transform: translate(-50%, -18px) !important; }
+  body.walker-mode #toast { top: 72px; }
+  body.walker-mode #bar { opacity: 0.30; transform: translate(-50%, 6px) scale(0.95); }
+  body.walker-mode #bar:hover, body.walker-mode #bar:focus-within { opacity: 0.98; transform: translate(-50%, 0) scale(1); }
+  @media (max-width: 760px), (pointer: coarse) {
+    body.walker-mode #bar { opacity: 0 !important; pointer-events: none !important; transform: translate(-50%, 24px) !important; }
+  }
+  @media (max-width: 560px) {
+    #bar { gap: 2px; padding: 5px 6px; max-width: calc(100vw - 12px); }
+    #bar button { min-width: 0; flex: 1 1 0; padding: 6px 4px; font-size: 11px; letter-spacing: 0; }
+    #bar button svg { width: 17px; height: 17px; }
+  }
+  @media (max-width: 400px) {
+    #bar button { padding: 6px 2px; font-size: 10px; }
+  }
+
+  /* Secondary More-Controls Frosted Popover Dock */
+  #moreDock {
+    left: 50%; bottom: 86px; transform: translate(-50%, 10px) scale(0.98);
+    width: min(468px, calc(100vw - 24px)); box-sizing: border-box;
+    padding: 12px 13px 13px; border-radius: 20px;
+    background: rgba(13, 19, 33, 0.86); backdrop-filter: blur(14px) saturate(1.22); -webkit-backdrop-filter: blur(14px) saturate(1.22);
+    border: 1px solid var(--stroke);
+    box-shadow: 0 20px 56px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(246, 234, 212, 0.14);
+    z-index: 6; display: flex; flex-direction: column; gap: 10px;
+    opacity: 0; visibility: hidden; pointer-events: none;
+    transition: opacity 0.22s ease, transform 0.22s ease, visibility 0.22s ease;
+  }
+  #moreDock.open { opacity: 1; visibility: visible; pointer-events: auto; transform: translate(-50%, 0) scale(1); }
+  #moreDock .md-group { display: flex; flex-direction: column; gap: 6px; }
+  #moreDock .md-label {
+    font-size: 10.5px; letter-spacing: 0.08em; color: rgba(227, 199, 142, 0.76);
+    padding: 0 4px; display: flex; align-items: center; justify-content: space-between;
+  }
+  #moreDock .md-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+  #moreDock .md-grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #moreDock .md-grid-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  #moreDock .md-grid-6 button { padding: 7px 2px; font-size: 11px; }
+  @media (max-width: 460px) {
+    #moreDock .md-grid-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  #moreDock button {
+    all: unset; cursor: pointer; position: relative; box-sizing: border-box;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    min-height: 48px; padding: 7px 4px; border-radius: 13px;
+    font-size: 11.5px; line-height: 1.2; letter-spacing: 0.02em; color: rgba(246, 234, 212, 0.84);
+    background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(228, 199, 142, 0.10);
+    transition: background 0.18s, border-color 0.18s, color 0.18s, transform 0.14s;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  #moreDock button svg {
+    width: 18px; height: 18px; flex-shrink: 0; stroke: currentColor; fill: none;
+    stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round;
+  }
+  #moreDock button:hover { background: rgba(227, 199, 142, 0.16); border-color: rgba(227, 199, 142, 0.36); color: var(--gold); }
+  #moreDock button:active { transform: scale(0.95); }
+  #moreDock button.on {
+    background: rgba(227, 199, 142, 0.22); border-color: rgba(227, 199, 142, 0.54);
+    color: var(--gold); font-weight: 500;
+  }
+  #moreDock button.md-showcase-btn {
+    flex-direction: row; width: 100%; min-height: 36px; padding: 6px 12px; gap: 7px;
+    border-radius: 12px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em;
+    color: #fff8e8;
+    background: linear-gradient(135deg, rgba(227, 194, 122, 0.30), rgba(196, 134, 62, 0.24) 55%, rgba(242, 206, 140, 0.32));
+    border-color: rgba(244, 214, 152, 0.50);
+    box-shadow: inset 0 1px 0 rgba(255, 246, 224, 0.26);
+  }
+  #moreDock button.md-showcase-btn:hover {
+    background: linear-gradient(135deg, rgba(238, 206, 136, 0.44), rgba(214, 152, 74, 0.38) 55%, rgba(250, 220, 158, 0.46));
+    border-color: rgba(255, 232, 180, 0.80); color: #fffdf6;
+  }
+  #moreDock button .badge {
+    position: absolute; top: 4px; right: 5px; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 999px;
+    background: linear-gradient(135deg, #e78fa8, #e3c78e); color: #190910; font-size: 9px; font-weight: 700;
+    display: none; align-items: center; justify-content: center;
+  }
+  #moreDock button .badge.has { display: inline-flex; }
+  #moreDock #themeName { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  #moreDock #btnQuality .q-line { display: inline-flex; align-items: center; justify-content: center; gap: 3px; max-width: 100%; }
+  #moreDock #btnQuality .q-pill {
+    font-style: normal; font-size: 9px; line-height: 1; padding: 2px 4px; border-radius: 999px;
+    background: rgba(227, 199, 142, 0.20); border: 1px solid rgba(227, 199, 142, 0.42);
+    color: var(--gold); font-weight: 600; letter-spacing: 0.01em;
+  }
+  #moreDock #btnQuality[data-quality="fast"] .q-pill {
+    background: rgba(84, 210, 158, 0.20); border-color: rgba(110, 224, 176, 0.48); color: #a4f3cf;
+  }
+  #moreDock #btnQuality[data-quality="ultra"] .q-pill {
+    background: rgba(244, 186, 118, 0.26); border-color: rgba(255, 218, 152, 0.60); color: #ffe6b8;
+  }
+  body.pre #bar, body.pre #moreDock, body.pre #topRight { opacity: 0; pointer-events: none; }
+
+  #intro { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 14vh; transition: opacity 0.55s ease; }
+  #intro::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0;
+    background: radial-gradient(ellipse at 50% 62%, rgba(28, 46, 86, 0.42), rgba(7, 11, 24, 0.88) 68%, #02040a);
+    transition: opacity 0.65s ease;
+  }
+  body.is-booting #intro::before { opacity: 1; }
+  .intro-stack { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  #intro button { all: unset; cursor: pointer; width: 62px; height: 62px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-size: 24px; color: #fff8e8; background: radial-gradient(ellipse at 50% 30%, rgba(255, 210, 130, 0.34), rgba(110, 52, 16, 0.28));
+    box-shadow: 0 0 42px rgba(255, 185, 95, 0.45), inset 0 0 0 1px rgba(255, 224, 165, 0.55);
+    backdrop-filter: blur(8px); animation: breathe 2.6s ease-in-out infinite; transition: opacity 0.45s ease; }
+  body.is-booting #intro button { opacity: 0.72; pointer-events: none; }
+  .intro-status { position: relative; display: grid; place-items: center; min-height: 22px; pointer-events: none; }
+  .intro-hint { grid-area: 1 / 1; font-size: 13px; font-weight: 400; letter-spacing: 0.24em; padding-left: 0.24em; color: rgba(246, 234, 212, 0.84);
+    text-shadow: 0 2px 14px rgba(0, 0, 0, 0.72); pointer-events: none; white-space: nowrap; transition: opacity 0.45s ease, transform 0.45s ease, visibility 0.45s ease; }
+  .intro-loading { opacity: 0; visibility: hidden; transform: translateY(-4px); font-size: 12.5px; letter-spacing: 0.20em; padding-left: 0.20em; color: rgba(227, 199, 142, 0.82); }
+  .intro-ready { opacity: 1; visibility: visible; transform: translateY(0); }
+  body.is-booting .intro-loading { opacity: 0.86; visibility: visible; transform: translateY(0); animation: bootPulse 1.8s ease-in-out infinite; }
+  body.is-booting .intro-ready { opacity: 0; visibility: hidden; transform: translateY(5px); }
+  @keyframes breathe { 50% { box-shadow: 0 0 72px rgba(255, 190, 100, 0.72), inset 0 0 0 1px rgba(255, 228, 175, 0.85); } }
+  @keyframes bootPulse { 50% { opacity: 0.42; } }
+  body:not(.pre) #intro { opacity: 0; pointer-events: none; }
+
+  #focusBar { left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 7px 14px; border-radius: 20px;
+    background: var(--panel); backdrop-filter: blur(12px); border: 1px solid var(--stroke); opacity: 0; pointer-events: none; }
+  #focusBar button { all: unset; cursor: pointer; padding: 5px 12px; border-radius: 12px; background: rgba(227, 199, 142, 0.20); color: var(--text); font-size: 12px; }
+  #focusBar button:hover { background: rgba(227, 199, 142, 0.36); }
+  body.focus #bar, body.focus #moreDock { opacity: 0; transform: translate(-50%, 20px); pointer-events: none; }
+  body.focus #focusBar { opacity: 1; pointer-events: auto; }
+  body.hover-pick canvas#c { cursor: pointer; }
+
+  #dropzone { position: absolute; inset: 20px; border: 2px dashed rgba(227, 199, 142, 0.8); border-radius: 24px;
+    background: rgba(13, 19, 33, 0.56); backdrop-filter: blur(6px); opacity: 0; pointer-events: none; transition: opacity 0.22s;
+    display: flex; align-items: center; justify-content: center; text-align: center; font-size: 15px; color: #fff2d6; letter-spacing: 0.04em; z-index: 6; }
+  body.dragging #dropzone { opacity: 1; }
+  #fade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; }
+  body.pure #intro, body.pure #bar, body.pure #moreDock, body.pure #topRight, body.pure #focusBar, body.pure #roomBar, body.pure #dropzone, body.pure #dust, body.pure #toast { display: none !important; }
+  input[type=file] { display: none; }
+
+  /* Native Accessible Modal Dialogs (Modern Web Guidance compliant) */
+  dialog.sheet { padding: 0; border: 1px solid rgba(228, 199, 142, 0.26); border-radius: 20px;
+    background: var(--panel-solid); color: var(--text); width: min(560px, calc(100vw - 28px)); max-height: min(82vh, 720px);
+    box-shadow: 0 24px 72px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 232, 190, 0.14);
+    backdrop-filter: blur(18px) saturate(1.22); -webkit-backdrop-filter: blur(18px) saturate(1.22); overflow: hidden; }
+  dialog.sheet[open] { display: flex; flex-direction: column; }
+  dialog.sheet:modal { overscroll-behavior: contain; }
+  dialog.sheet::backdrop { background: rgba(4, 6, 14, 0.62); backdrop-filter: blur(4px); overflow: hidden; overscroll-behavior: contain; }
+  .dlg-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px 12px; border-bottom: 1px solid rgba(255, 220, 160, 0.12); }
+  .dlg-head h1 { margin: 0; font-size: 16px; font-weight: 600; color: #fff4df; letter-spacing: 0.03em; }
+  .dlg-close { all: unset; cursor: pointer; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    color: rgba(246, 234, 210, 0.75); background: rgba(255, 255, 255, 0.06); font-size: 16px; }
+  .dlg-close:hover { background: rgba(255, 210, 140, 0.2); color: #fff; }
+  .dlg-body { padding: 16px 20px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; font-size: 13px; line-height: 1.55; user-select: text; }
+  .upload-box { border: 1.5px dashed rgba(232, 194, 122, 0.48); border-radius: 14px; padding: 16px; text-align: center; background: rgba(232, 194, 122, 0.06); cursor: pointer; transition: background 0.2s, border-color 0.2s; }
+  .upload-box:hover { background: rgba(232, 194, 122, 0.12); border-color: rgba(232, 194, 122, 0.85); }
+  .upload-box strong { display: block; color: #fff2d6; font-size: 13.5px; margin-bottom: 4px; }
+  .upload-box span { font-size: 11.5px; color: rgba(246, 234, 210, 0.68); }
+  .row-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+  .btn-pill { all: unset; cursor: pointer; padding: 6px 12px; border-radius: 10px; font-size: 12px; background: rgba(232, 194, 122, 0.18);
+    border: 1px solid rgba(232, 194, 122, 0.28); color: #fff3da; transition: background 0.18s; display: inline-flex; align-items: center; gap: 5px; }
+  .btn-pill:hover { background: rgba(232, 194, 122, 0.34); }
+  .btn-pill.accent { background: linear-gradient(135deg, rgba(185, 42, 74, 0.82), rgba(212, 152, 76, 0.82)); border-color: rgba(255, 224, 172, 0.45); font-weight: 500; }
+  .btn-pill.ghost { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.12); color: rgba(246,234,210,0.8); }
+  .check-line { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: rgba(246,234,210,0.82); cursor: pointer; }
+  .queue-list { display: flex; flex-direction: column; gap: 8px; }
+  .q-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px; border-radius: 12px;
+    background: rgba(255, 255, 255, 0.045); border: 1px solid rgba(255, 220, 160, 0.12); }
+  .q-meta { min-width: 0; flex: 1; }
+  .q-name { font-size: 12.5px; color: #fff3dd; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .q-sub { font-size: 11px; color: rgba(246, 234, 210, 0.6); }
+  .q-btns { display: flex; gap: 6px; flex-shrink: 0; }
+  .tag { display: inline-block; padding: 1px 6px; border-radius: 6px; font-size: 10px; background: rgba(232, 194, 122, 0.2); color: var(--gold); margin-right: 6px; }
+
+  details.ai-guide { border: 1px solid rgba(255, 220, 160, 0.16); border-radius: 14px; background: rgba(255, 255, 255, 0.03); padding: 10px 14px; }
+  details.ai-guide summary { cursor: pointer; font-weight: 600; color: var(--gold); font-size: 12.5px; list-style: none; display: flex; align-items: center; justify-content: space-between; }
+  details.ai-guide summary::-webkit-details-marker { display: none; }
+  .prompt-card { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: rgba(0, 0, 0, 0.34); border: 1px solid rgba(255, 220, 160, 0.12); }
+  .prompt-card head, .prompt-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; font-size: 12px; color: var(--rose); font-weight: 600; }
+  .prompt-card pre { margin: 0; white-space: pre-wrap; word-break: break-word; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: rgba(246, 234, 210, 0.86); line-height: 1.5; }
+
+  .egg-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  @media (max-width: 520px) { .egg-grid { grid-template-columns: 1fr; } }
+  .egg-card { padding: 9px 11px; border-radius: 12px; background: rgba(255,255,255,0.035); border: 1px solid rgba(255,255,255,0.09); transition: border-color 0.2s, background 0.2s; }
+  .egg-card.found { background: rgba(232, 194, 122, 0.12); border-color: rgba(232, 194, 122, 0.42); }
+  .egg-title { font-size: 12.5px; font-weight: 600; color: #fff4df; display: flex; align-items: center; gap: 5px; }
+  .egg-hint { font-size: 11px; color: rgba(246, 234, 210, 0.68); margin-top: 2px; }
+  .kbd-row { display: flex; flex-wrap: wrap; gap: 6px; font-size: 11px; color: rgba(246, 234, 210, 0.72); border-top: 1px solid rgba(255,220,160,0.12); padding-top: 10px; }
+  .kbd-row kbd { background: rgba(255,255,255,0.09); border: 1px solid rgba(255,220,160,0.2); border-radius: 5px; padding: 1px 5px; font-family: ui-monospace, monospace; color: var(--gold); }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-size: 12px; color: var(--gold); font-weight: 600; }
+  .field textarea, .field input[type=text] { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(255, 220, 160, 0.24);
+    background: rgba(0, 0, 0, 0.34); color: #fff6e6; font-family: inherit; font-size: 13.5px; line-height: 1.55; outline: none; resize: vertical; }
+  .field textarea:focus, .field input[type=text]:focus { border-color: rgba(232, 194, 122, 0.78); box-shadow: 0 0 0 2px rgba(232, 194, 122, 0.16); }
+  .card-photo-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 12px; border-top: 1px solid rgba(228, 199, 142, 0.18); }
+  .btn-photo-nav { all: unset; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    padding: 6px 14px; border-radius: 999px; font-size: 12px; letter-spacing: 0.04em;
+    color: var(--gold); background: rgba(227, 199, 142, 0.06); border: 1px solid rgba(227, 199, 142, 0.44);
+    transition: background 0.18s, border-color 0.18s, color 0.18s, transform 0.14s, box-shadow 0.18s; }
+  .btn-photo-nav:hover { background: rgba(227, 199, 142, 0.20); border-color: rgba(244, 214, 152, 0.84); color: #fff8eb; box-shadow: 0 0 12px rgba(227, 199, 142, 0.24); }
+  .btn-photo-nav:active { transform: scale(0.96); }
+  .card-photo-nav-hint { font-size: 11px; color: rgba(246, 234, 210, 0.56); letter-spacing: 0.03em; }
+  /* Top-left edition switcher back to dual-edition portal */
+  #versionSwitch { position: absolute; left: 18px; top: 18px; z-index: 4; height: 34px; padding: 0 12px; border-radius: 999px;
+    display: inline-flex; align-items: center; gap: 5px; text-decoration: none; font-size: 12px; letter-spacing: 0.04em;
+    background: var(--glass); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 220, 160, 0.18); color: rgba(246, 234, 210, 0.84); opacity: 0.74;
+    transition: opacity 0.25s, background 0.2s, border-color 0.2s, color 0.2s; }
+  #versionSwitch:hover { opacity: 1; background: rgba(255, 210, 140, 0.18); border-color: rgba(255, 224, 165, 0.44); color: #fff8eb; }
+  body.clean #versionSwitch, body.pure #versionSwitch, body.walker-mode #versionSwitch { opacity: 0 !important; pointer-events: none !important; }
+  @media (max-width: 680px) { #versionSwitch { left: 12px; top: 12px; height: 30px; padding: 0 10px; font-size: 11px; } }
+</style>
+</head>
+<body class="pre is-booting">
+<canvas id="c"></canvas>
+<canvas id="dust"></canvas>
+<div id="intro">
+  <div class="intro-stack">
+    <button id="go" type="button" title="轻触，点亮冬宫" aria-label="轻触，点亮冬宫">✦</button>
+    <div class="intro-status">
+      <span class="intro-hint intro-loading" aria-live="polite">冬宫星海载入中，请稍候…</span>
+      <span class="intro-hint intro-ready" id="introHint">✦ 轻触，点亮冬宫</span>
+    </div>
+  </div>
+</div>
+<a id="versionSwitch" href="../index.html" title="返回双版本选择页 · 切换第一版经典小镇">⇄ 切换版本</a>
+<div id="topRight">
+  <button id="guideBtn" type="button" title="彩蛋图鉴与快捷键 (?)">✦ <b id="eggCount">0/26</b></button>
+  <button id="toggleUi" type="button" title="纯净景象 (V)" aria-label="纯净景象">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M2.5 12s3.6-6.5 9.5-6.5S21.5 12 21.5 12s-3.6 6.5-9.5 6.5S2.5 12 2.5 12Z"/>
+      <circle cx="12" cy="12" r="2.8"/>
+    </svg>
+  </button>
+</div>
+<div class="ui" id="roomBar" role="navigation" aria-label="皇家冬宫室内导航">
+  <span class="room-badge" id="roomBadge">👑 冬宫水晶宴会厅</span>
+  <span class="r-sep"></span>
+  <div class="room-pills">
+    <button type="button" data-room="ballroom" title="冬宫水晶宴会厅 (1)">宴会厅</button>
+    <button type="button" data-room="conservatory" title="皇家冰雪花房 (2)">花房</button>
+    <button type="button" data-room="salon" title="皇家壁炉书房 (3)">书房</button>
+    <button type="button" data-room="chapel" title="皇家哥特圣殿 (4)">圣殿</button>
+    <button type="button" data-room="observatory" title="穹顶星空天文台 (5)">天文台</button>
+    <button type="button" data-room="clocktower" title="皇家天文钟楼机械室 (6)">钟楼</button>
+    <button type="button" data-room="treasury" title="皇家法贝热冰雪宝库 (7)">宝库</button>
+  </div>
+  <span class="room-hint">WASD 漫步 · 拖动环视</span>
+  <button type="button" id="exitRoomBtn" class="room-exit" title="返回皇家前院 (Esc)">返回前院 (Esc)</button>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<div class="ui" id="moreDock" role="region" aria-label="更多冬宫控制" aria-hidden="true">
+  <div class="md-group">
+    <div class="md-label"><span>演出与奇景</span></div>
+    <button type="button" id="btnGrandShowcase" data-act="grandShowcase" class="md-showcase-btn" title="44秒七境典藏巡礼：室外揭幕 + 六大室内 + 宝库冰晶觉醒 + 告白星河终章 (G)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 17.5h17l-1.5-9-4.2 3.5L12 5.5 9.2 12 5 8.5l-1.5 9Z"/><path d="M5 20h14"/></svg>
+      <span>👑 七境典藏巡礼 · 44s 全室精选</span>
+    </button>
+    <div class="md-grid">
+      <button type="button" id="btnCel" data-act="celebrate" title="36秒六幕交响盛典《今夜，为你点亮冬宫》 (C)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8"/><circle cx="12" cy="12" r="2.2"/></svg>
+        <span>盛典</span>
+      </button>
+      <button type="button" id="btnFw" data-act="firework" title="烟花齐放 (F · Shift+点击夜空放爱心烟花)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 10V4M12 10l5-3M12 10l-5-3M12 10l5.5 2.5M12 10l-5.5 2.5M12 10v10"/><circle cx="12" cy="10" r="1.4"/></svg>
+        <span>烟花</span>
+      </button>
+      <button type="button" id="btnStar" data-act="galaxy" title="切换星海形态 (Space)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2L12 3Z"/><path d="M18.5 4.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6.6-1.4Z"/></svg>
+        <span>星海</span>
+      </button>
+      <button type="button" id="btnAlbum" data-act="heart" title="心形照片墙">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2.5"/><path d="M8.5 14.5l2.5-2.5 2 2 2.5-3 2.5 3.5"/><circle cx="9" cy="9.5" r="1.1"/></svg>
+        <span>照片墙</span>
+      </button>
+      <button type="button" id="btnWriteWish" data-act="openWishComposer" title="手书心愿放飞锦绣天灯 (W)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 4.5l4 4L9 19l-4.5 1 1-4.5L15.5 4.5Z"/><path d="M13 7l4 4"/></svg>
+        <span>写心愿</span>
+      </button>
+    </div>
+  </div>
+  <div class="md-group">
+    <div class="md-label"><span>礼物与氛围</span></div>
+    <div class="md-grid">
+      <button type="button" id="btnSanta" data-act="santa" title="召唤圣诞老人雪橇 (S)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 16.5h15.5c1.5 0 2.5-1 2.5-2.5"/><path d="M5.5 16.5l1.5-5.5h7l2 5.5"/><path d="M7.5 11V8.5h4.5V11"/><path d="M7 19h11"/></svg>
+        <span>圣诞老人</span>
+      </button>
+      <button type="button" id="btnCustom" data-act="gift" title="定制空投 3D 礼物">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="9" width="16" height="11" rx="2"/><path d="M3 9h18M12 9v11"/><path d="M12 9C12 6.8 10.4 5 8.5 5S6.5 6.8 8 8.2L12 9Zm0 0c0-2.2 1.6-4 3.5-4s2 1.8.5 3.2L12 9Z"/></svg>
+        <span>定制礼物</span><span class="badge" id="giftBadge"></span>
+      </button>
+      <button type="button" id="btnTheme" data-act="theme" title="切换五境光影主题：暖金冬夜 · 极光冰晶 · 黑金奢华 · 暮蓝黄昏 · 晨曦雪霁 (T)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5c0-1.2-.9-2-2-2h-2a2 2 0 0 1-2-2V6.5c0-1.7-1.1-3-2.5-3Z"/><circle cx="8.2" cy="10.2" r="1"/><circle cx="11.2" cy="7.8" r="1"/><circle cx="7.8" cy="14" r="1"/></svg>
+        <span id="themeName">暖金冬夜</span>
+      </button>
+      <button type="button" id="btnSnow" data-act="snow" title="切换降雪强度 (B)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9"/><path d="M10 5l2 2 2-2M10 19l2-2 2 2M5.5 10l2-.6-.6-2M18.5 14l-2 .6.6 2M18.5 10l-2-.6.6-2M5.5 14l2 .6-.6 2"/></svg>
+        <span>大雪</span>
+      </button>
+      <button type="button" id="btnReplay" data-act="replay" title="重新点亮冬宫 (R)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9"/><path d="M4.5 4.5V9H9"/></svg>
+        <span>重播</span>
+      </button>
+    </div>
+  </div>
+  <div class="md-group">
+    <div class="md-label"><span>画质、声音与留影</span></div>
+    <div class="md-grid md-grid-6">
+      <button type="button" id="btnQuality" data-act="cycleQuality" data-quality="balanced" title="一键切换画质性能：流畅 · 均衡 · 极致">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5.5 13.5h5.8L10.6 21 18.5 10.5h-5.8L13 3Z"/></svg>
+        <span class="q-line"><span>画质</span><em class="q-pill" id="qualityName">均衡</em></span>
+      </button>
+      <button type="button" id="btnGesture" data-act="gesture" title="✋ 手势控制 · 隔空操控圣诞树 (H)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 11V5.5a1.2 1.2 0 1 1 2.4 0V10M10.9 10V4.5a1.2 1.2 0 1 1 2.4 0V10M13.3 10V5.5a1.2 1.2 0 1 1 2.4 0V11M15.7 11V8a1.2 1.2 0 1 1 2.3 0v6.2a6.3 6.3 0 0 1-6.3 6.3h-.5A6 6 0 0 1 5.5 16l-1-3.2a1.2 1.2 0 0 1 2.2-.9L8.5 14v-3Z"/></svg>
+        <span>手势控制</span>
+      </button>
+      <button type="button" id="btnMusic" data-act="music" title="播放/暂停音乐 (M)" class="on">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17V6l10-2v11"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="16.5" cy="15.5" r="2.5"/></svg>
+        <span>音乐</span>
+      </button>
+      <button type="button" id="btnSfx" data-act="sfx" title="音效开关 (N)" class="on">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 9.5h4l5-4v13l-5-4h-4v-5Z"/><path d="M16.5 9a4.5 4.5 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></svg>
+        <span>音效</span>
+      </button>
+      <button type="button" id="btnPhoto" data-act="upload" title="上传照片到照片墙 (U)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/><path d="M12 15V4m0 0l-4 4m4-4l4 4"/></svg>
+        <span>照片</span>
+      </button>
+      <button type="button" id="btnSnap" data-act="snap" title="保存高清截图 (P)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h2l1.4-2h4.2l1.4 2h2A2.5 2.5 0 0 1 20 8.5v9A2.5 2.5 0 0 1 17.5 20h-11A2.5 2.5 0 0 1 4 17.5v-9Z"/><circle cx="12" cy="13" r="3.2"/></svg>
+        <span>截图</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="ui" id="bar" role="toolbar" aria-label="皇家冬宫主控栏">
+  <button type="button" id="btnTour" data-act="tour" title="86秒 IMAX 皇家冬宫岛全景巡游 (O)">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><polygon points="10.2,8.6 16,12 10.2,15.4"/></svg>
+    <span>巡游</span>
+  </button>
+  <button type="button" id="btnPalace" data-act="palace" title="步入七大皇家宫殿室内 (1–7 室内 · 8 鸟瞰)">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 19.5h17M5 19.5v-8M19 19.5v-8M9 19.5v-6a3 3 0 0 1 6 0v6"/><path d="M4 11.5h16L12 5.5 4 11.5Z"/><path d="M12 3v2.5"/></svg>
+    <span>进宫殿</span>
+  </button>
+  <button type="button" id="btnWalk" data-act="walkMode" class="dock-walk" title="化身冬宫小人自由漫步参观 · 像我的世界一样逛遍室外与七大宫殿 (X)">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12.5" cy="5.2" r="2"/><path d="M9.2 10.6l3-2.2 2.4 1.8 2.2.8"/><path d="M12.2 8.4l-1.1 5.1 3.4 2.5 1.1 4"/><path d="M11.1 13.5l-2.3 3.2-1.8 3.3"/></svg>
+    <span>小人漫步</span>
+  </button>
+  <button type="button" id="btnHeartConfess" data-act="launchHeartFireworks" class="dock-confess" title="极光加冕 · 玫瑰金三心星冠告白烟花">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19.5s-6.8-4.4-8.2-8.4C2.7 8 4.8 5 7.9 5c1.8 0 3.2 1 4.1 2.4C12.9 6 14.3 5 16.1 5c3.1 0 5.2 3 4.1 6.1-1.4 4-8.2 8.4-8.2 8.4Z"/><path d="M12 2.2v1.6M16.8 3.2l-.9 1.2M7.2 3.2l.9 1.2"/></svg>
+    <span>告白烟花</span>
+  </button>
+  <button type="button" id="btnWish" data-act="lanterns" title="放飞祈愿天灯与灯阵 (L · 按 W 定制心愿)">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 6.5C7.5 4.8 9.4 4 12 4s4.5.8 4.5 2.5l1.3 5.2c.3 1.4-.4 3.2-1.8 4.1l-1 .7H9l-1-.7c-1.4-.9-2.1-2.7-1.8-4.1l1.3-5.2Z"/><path d="M9.5 16.5h5M12 16.5V20M10.5 11.2c.6-.7 2.4-.7 3 0"/></svg>
+    <span>许愿灯</span>
+  </button>
+  <button type="button" id="btnStorybook" data-act="storybook" title="专属回忆录 · 高清明信片与纪念礼盒 (J)">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 6.2A2.2 2.2 0 0 1 6.7 4H11a2.5 2.5 0 0 1 2.5 2.5v13a2 2 0 0 0-2-2H4.5V6.2Z"/><path d="M19.5 6.2A2.2 2.2 0 0 0 17.3 4H13a2.5 2.5 0 0 0-2.5 2.5v13a2 2 0 0 1 2-2h7V6.2Z"/></svg>
+    <span>留念</span>
+  </button>
+  <button type="button" id="btnMoreDock" title="展开更多冬宫控制" aria-expanded="false" aria-controls="moreDock">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="18" cy="12" r="1.4" fill="currentColor"/></svg>
+    <span>更多</span>
+  </button>
+</div>
+<div class="ui" id="focusBar">
+  <button type="button" id="prevCardBtn" title="上一张 (←)">◀</button>
+  <button type="button" id="flipBtn">↻ 翻面</button>
+  <button type="button" id="editBless">✎ 编辑照片与祝福</button>
+  <button type="button" id="nextCardBtn" title="下一张 (→)">▶</button>
+  <button type="button" id="closeFocusBtn" title="收起 (Esc)">✕</button>
+</div>
+<div id="dropzone"><div>拖入 <b>.glb / .gltf</b> 3D 模型 → 加入圣诞老人空投礼物<br>拖入 <b>照片</b> → 挂上照片墙 · 拖入 <b>.mp3 / .m4a</b> → 切换配乐</div></div>
+<div id="fade"></div>
+
+<!-- Custom Santa 3D Gift Studio Dialog -->
+<dialog id="giftDialog" class="sheet" closedby="any" aria-labelledby="giftTitle">
+  <div class="dlg-head">
+    <h1 id="giftTitle">🎁 定制圣诞老人空投礼物</h1>
+    <form method="dialog"><button type="submit" class="dlg-close" aria-label="关闭">✕</button></form>
+  </div>
+  <div class="dlg-body">
+    <div id="giftUploadZone" class="upload-box" tabindex="0">
+      <strong>点击上传或拖入自定义 3D 模型（.glb / .gltf）或图片</strong>
+      <span>每次点击空中圣诞老人都会按顺序空投下一件礼物；模型会自动居中缩放进丝绒礼盒并支持骨骼/自带动画</span>
+    </div>
+    <div class="row-actions">
+      <label class="check-line"><input type="checkbox" id="includeRoseToggle"> 轮播队列中也包含默认香槟水晶玫瑰</label>
+      <div style="display:flex;gap:6px;">
+        <button type="button" class="btn-pill ghost" id="pickMusicBtn">🎵 换本地配乐</button>
+        <button type="button" class="btn-pill accent" id="testDropBtn">🪂 立刻空投预览</button>
+      </div>
+    </div>
+    <div id="giftQueueList" class="queue-list"></div>
+
+    <details class="ai-guide">
+      <summary><span>✨ 没有 3D 模型？AI 一键生成 .glb 建模提示词指南</span><span>展开 ▾</span></summary>
+      <div style="margin-top:8px;font-size:12px;color:rgba(246,234,210,0.78);">
+        推荐免费工具：<b>Tripo3D</b>（tripo3d.ai）、<b>Meshy</b>（meshy.ai）、<b>腾讯混元 3D</b> 或 <b>Hyper3D Rodin</b>。<br>
+        把下面任意一条提示词粘贴进去生成 3D 模型，然后点击导出 <b>GLB 格式</b>（建议 &lt;15MB），直接拖回本页即可！
+      </div>
+      <div class="prompt-card">
+        <div class="prompt-top"><span>模板 1 · 高定珠宝 / 钻切香水瓶（最显贵）</span><button type="button" class="btn-pill ghost copy-prompt">复制</button></div>
+        <pre>Luxury haute-joaillerie faceted crystal perfume bottle, champagne-pink translucent glass with sharp diamond-cut facets, slim brushed 18K rose-gold ribbon collar and crystal crown cap, clean single centered object, studio PBR metallic-roughness materials, no pedestal, no background, high detail</pre>
+      </div>
+      <div class="prompt-card">
+        <div class="prompt-top"><span>模板 2 · 冰雪公主钻石迷你皇冠（Tiara）</span><button type="button" class="btn-pill ghost copy-prompt">复制</button></div>
+        <pre>Delicate Chaumet-style miniature platinum diamond tiara crown, ultra-slender silver filigree arches set with pear-cut ice diamonds and tiny pearls, high-jewelry luxury finish, clean standalone 3D asset centered at origin, no stand, no background</pre>
+      </div>
+      <div class="prompt-card">
+        <div class="prompt-top"><span>模板 3 · 治愈萌宠 / 专属盲盒手办（送人百搭）</span><button type="button" class="btn-pill ghost copy-prompt">复制</button></div>
+        <pre>Adorable porcelain & crystal miniature winter cat wearing a burgundy velvet scarf and tiny gold bell, glossy ceramic glaze with rose-gold accents, Pixar stylized collectible figurine, clean closed mesh centered at origin, no base, no background</pre>
+      </div>
+    </details>
+  </div>
+</dialog>
+
+<!-- Easter Egg Discovery Guide Dialog -->
+<dialog id="guideDialog" class="sheet" closedby="any" aria-labelledby="guideTitle">
+  <div class="dlg-head">
+    <h1 id="guideTitle">✦ 皇家冬宫圣诞庄园彩蛋图鉴（<span id="guideProgress">0/26</span>）</h1>
+    <form method="dialog"><button type="submit" class="dlg-close" aria-label="关闭">✕</button></form>
+  </div>
+  <div class="dlg-body">
+    <div id="eggGrid" class="egg-grid"></div>
+    <div class="kbd-row">
+      <span><kbd>Space</kbd> 星海</span>
+      <span><kbd>H</kbd> 手势控制</span>
+      <span><kbd>F</kbd> 烟花</span>
+      <span><kbd>Shift</kbd>+点夜空 爱心烟花</span>
+      <span><kbd>C</kbd> 盛典</span>
+      <span><kbd>1</kbd>–<kbd>5</kbd> 宴会厅至天文台</span>
+      <span><kbd>6</kbd> 钟楼</span>
+      <span><kbd>7</kbd> 宝库</span>
+      <span><kbd>8</kbd> 庄园鸟瞰</span>
+      <span><kbd>WASD</kbd> 室内/小人漫步</span>
+      <span><kbd>X</kbd> 小人漫步</span>
+      <span><kbd>F5</kbd> 切换视角</span>
+      <span><kbd>E</kbd> 互动</span>
+      <span><kbd>双击空格</kbd> 飞行</span>
+      <span><kbd>Esc</kbd> 返回前院</span>
+      <span><kbd>O</kbd> 巡游</span>
+      <span><kbd>G</kbd> 七境典藏巡礼</span>
+      <span><kbd>L</kbd> 许愿灯</span>
+      <span><kbd>W</kbd> 写心愿天灯</span>
+      <span><kbd>S</kbd> 圣诞老人</span>
+      <span><kbd>T</kbd> 换主题</span>
+      <span><kbd>B</kbd> 大雪</span>
+      <span><kbd>M</kbd>/<kbd>N</kbd> 音乐/音效</span>
+      <span><kbd>P</kbd> 截图</span>
+      <span><kbd>K</kbd> 赏景台</span>
+      <span><kbd>J</kbd> 回忆录</span>
+      <span><kbd>0</kbd> 复位视角</span>
+      <span><kbd>V</kbd> 纯净模式</span>
+    </div>
+  </div>
+</dialog>
+
+<!-- Card Photo & Blessing Editor Dialog -->
+<dialog id="cardDialog" class="sheet" closedby="any" aria-labelledby="cardDlgTitle">
+  <div class="dlg-head">
+    <h1 id="cardDlgTitle">💌 编辑第 1 张卡片</h1>
+    <form method="dialog"><button type="submit" class="dlg-close" aria-label="关闭">✕</button></form>
+  </div>
+  <div class="dlg-body">
+    <div class="row-actions">
+      <button type="button" class="btn-pill" id="replaceCardPhotoBtn">📷 替换这张卡片的正面照片</button>
+      <button type="button" class="btn-pill ghost" id="resetCardBtn">↺ 恢复这张默认</button>
+    </div>
+    <div class="field">
+      <label for="cardPhotoCaption">拍立得正面下方小字（可选，换照片后生效）</label>
+      <input type="text" id="cardPhotoCaption" placeholder="例如：2026.12.25 · 平安夜">
+    </div>
+    <div class="field">
+      <label for="cardBlessInput">卡片背面祝福语（直接按回车换行，楷体排版）</label>
+      <textarea id="cardBlessInput" rows="4" autofocus placeholder="写下想对 Ta 说的话…"></textarea>
+    </div>
+    <div class="field">
+      <label for="cardSigInput">背面底部落款（留空则隐藏）</label>
+      <input type="text" id="cardSigInput" placeholder="例如：— 给你 · 2026">
+    </div>
+    <div class="row-actions">
+      <label class="check-line"><input type="checkbox" id="applyAllSig"> 同步此落款到全部卡片</label>
+      <button type="button" class="btn-pill accent" id="saveCardBtn">✦ 保存并翻面查看</button>
+    </div>
+    <div style="font-size:11.5px;color:rgba(246,234,210,0.6);">修改会自动保存在当前浏览器本地，刷新网页也不会丢失。</div>
+    <div class="card-photo-nav" role="navigation" aria-label="照片贺卡快捷翻页">
+      <button type="button" class="btn-photo-nav" id="btnPhotoPrev" title="上一张圣诞照片贺卡">‹ 上一张</button>
+      <span class="card-photo-nav-hint">快捷翻阅全部圣诞树照片</span>
+      <button type="button" class="btn-photo-nav" id="btnPhotoNext" title="下一张圣诞照片贺卡">下一张 ›</button>
+    </div>
+  </div>
+</dialog>
+
+<input type="file" id="file" accept="image/*" multiple>
+<input type="file" id="singleCardFile" accept="image/*">
+<input type="file" id="giftFile" accept=".glb,.gltf,image/*" multiple>
+<input type="file" id="musicFile" accept="audio/*,.mp3,.m4a,.wav,.ogg">
+<script>if (new URLSearchParams(location.search).has('pure')) document.body.classList.add('pure');</script>
+<script id="appScript" src="dist/app.js" onerror="window.__APP_LOAD_ERR__=true"></script>
+<script>
+(function () {
+  if (window.__APP_LOAD_ERR__ || !window.__XMAS__) {
+    var el = document.querySelector('#intro .intro-loading');
+    if (el) el.textContent = '冬宫星海载入受阻，请刷新重试';
+    return;
+  }
+  document.body.classList.remove('is-booting');
+})();
+</script>
+</body>
+</html>

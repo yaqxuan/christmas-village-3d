@@ -24,15 +24,27 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Install dependencies & build offline bundle
+      - name: Build Edition 1 (Classic Christmas Village)
+        working-directory: village
+        run: |
+          npm install
+          npm run build
+      - name: Build Edition 2 (Imperial Winter Palace)
+        working-directory: palace
         run: |
           npm install
           npm run build
       - name: Prepare static Pages output
         run: |
-          mkdir -p _site/dist
+          mkdir -p _site/docs _site/village/dist _site/palace/dist
+          touch _site/.nojekyll
           cp index.html _site/
-          cp dist/app.js _site/dist/
+          cp docs/preview-*.jpg _site/docs/
+          cp village/index.html _site/village/
+          cp village/dist/app.js _site/village/dist/
+          cp palace/index.html _site/palace/
+          cp palace/dist/app.js _site/palace/dist/
+          cp -r palace/vendor _site/palace/vendor
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact
